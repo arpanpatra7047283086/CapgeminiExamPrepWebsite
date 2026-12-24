@@ -1,0 +1,23 @@
+{
+  "name": "capprep-ai-backend",
+  "version": "1.0.0",
+  "description": "Capgemini AI Preparation Platform - Backend API with 3+ Gemini API Key Failover, gemini-3.5-flash-lite & gemini-embedding-001",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "start:node1": "node src/server.js --port=5001 --node-id=backend-1",
+    "start:node2": "node src/server.js --port=5002 --node-id=backend-2",
+    "start:node3": "node src/server.js --port=5003 --node-id=backend-3"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mongoose": "^9.13.6"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment variables & secrets (MongoDB URI, Gemini API keys, AUTH_SECRET)
+.env
+.env.*
+!.env.example
+
+# Local database, user accounts, runtime API keys & temp writes
+data/
+*.tmp
+
+# Logs & caches
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.vercel/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
