@@ -81,6 +81,7 @@ export default function GridChallenge({ onBack, onCompleteScore, onViewLeaderboa
   const [rankInfo, setRankInfo] = useState(null);
   const [hintText, setHintText] = useState('');
   const [hintLoading, setHintLoading] = useState(false);
+  const [mistakes, setMistakes] = useState([]);
   const savedRef = useRef(false);
 
   const finishAndSave = async () => {
@@ -145,6 +146,7 @@ export default function GridChallenge({ onBack, onCompleteScore, onViewLeaderboa
     setDistTotal(0);
     setRankInfo(null);
     setHintText('');
+    setMistakes([]);
     setSecondsLeft(nextMode === '1min' ? 60 : 360);
     setPhase('intro');
   };
@@ -182,7 +184,22 @@ export default function GridChallenge({ onBack, onCompleteScore, onViewLeaderboa
       const pct = Math.round((hits / sequence.length) * 100);
       setLatestPct(pct);
       setRoundScores((prev) => [...prev, pct]);
-      if (hits === sequence.length) setCleared((c) => c + 1);
+      if (hits === sequence.length) {
+        setCleared((c) => c + 1);
+      } else {
+        const fmt = (arr) => arr.map((i) => `(R${Math.floor(i / 5) + 1}C${(i % 5) + 1})`).join(' → ');
+        setMistakes((prev) => [
+          ...prev,
+          {
+            label: `Level ${levelNum}`,
+            topic: 'Grid • Working Memory Sequence',
+            question: `Recall all ${sequence.length} orange dot positions in exact order.`,
+            yourAnswer: fmt(next),
+            correctAnswer: fmt(sequence),
+            explanation: `You matched ${hits}/${sequence.length} positions in exact order. Try verbalizing row-column coordinates quietly during the symmetry distractor check to protect working memory.`,
+          },
+        ]);
+      }
       setPhase('round-result');
     }
   };
@@ -306,7 +323,7 @@ export default function GridChallenge({ onBack, onCompleteScore, onViewLeaderboa
         )}
 
         {phase === 'finished' && (
-          <GameFinishCard gameTitle="Grid Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={memAvg} rankInfo={rankInfo} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
+          <GameFinishCard gameTitle="Grid Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={memAvg} rankInfo={rankInfo} mistakes={mistakes} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
         )}
       </div>
     </div>

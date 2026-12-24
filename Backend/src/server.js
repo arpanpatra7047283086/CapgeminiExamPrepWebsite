@@ -470,6 +470,43 @@ ${cleanQuery}`;
   }
 });
 
+// Deep Step-by-Step AI Explanation for ANY Wrong Question (Aptitude, PYQ, Future SWE, Games)
+app.post('/api/questions/explain', async (req, res) => {
+  const { question = '', yourAnswer = '', correctAnswer = '', baseExplanation = '', topic = '' } = req.body || {};
+  if (!question) {
+    return res.status(400).json({ ok: false, error: 'Question text is required.' });
+  }
+
+  const prompt = `A Capgemini candidate answered this question WRONG. Teach them clearly and encouragingly like a senior software engineer mentor.
+Topic: ${topic || 'Capgemini Exam'}
+Question: ${question}
+Candidate's Wrong Answer: ${yourAnswer || '(Skipped)'}
+Correct Answer: ${correctAnswer}
+Existing Short Explanation: ${baseExplanation}
+
+Return ONLY concise plain-text structured in 3 short blocks:
+1. Why the correct answer is right (step-by-step trace/math)
+2. Why the candidate's answer was wrong (common trap)
+3. Software engineering / exam shortcut tip for next time`;
+
+  try {
+    const { text, meta } = await generateText({
+      prompt,
+      systemInstruction: 'You are CapPrep AI Senior SWE Tutor. Explain wrong answers crisply with exact math/code tracing.',
+      temperature: 0.3,
+      maxOutputTokens: 500,
+      operationName: 'explain_wrong_answer',
+    });
+    res.json({ ok: true, explanation: text, geminiMeta: attachMeta(res, meta) });
+  } catch (err) {
+    res.json({
+      ok: true,
+      explanation: `**Step-by-Step Solution:**\n${baseExplanation || 'Review the core concept carefully.'}\n\n**Your Pick:** ${yourAnswer || 'Skipped'}\n**Correct Answer:** ${correctAnswer}\n\n*Exam Tip: Pause 5 seconds to double-check boundary conditions, signs, or bitwise truth tables before submitting.*`,
+      geminiMeta: attachMeta(res, { aiMode: 'demo-fallback', fallbackReason: err.message }),
+    });
+  }
+});
+
 // 2. RAG-Augmented Question Generator (Stores every newly generated question into MongoDB!)
 app.post('/api/questions/generate', async (req, res) => {
   const {
@@ -514,12 +551,14 @@ app.post('/api/questions/generate', async (req, res) => {
     .join('\n\n');
 
   const aptitudeFocusMap = {
-    quantitative: 'Quantitative Aptitude (Time & Work, Profit & Loss, Speed/Time/Distance, Percentages, Ratios, Probability, P&C, Number System)',
+    quantitative: 'Quantitative Aptitude (PYQ favorites: Time & Work, Profit & Loss, CI/SI, Pipes & Cisterns, Mixtures, Speed/Distance, Probability)',
     logical: 'Logical Reasoning (Number Series, Coding-Decoding, Syllogisms, Blood Relations, Seating Arrangement, Direction Sense)',
     verbal: 'Verbal Ability (Subject-Verb Agreement, Sentence Correction, Error Spotting, Synonyms/Antonyms, Para Jumbles, Prepositions)',
     pseudocode: 'Capgemini Pseudocode Output Tracing (Bitwise XOR/AND/OR, left/right shifts, nested loops, recursion, array index math)',
     'cs-core': 'Core CS Technical MCQs (DSA Big-O, DBMS/SQL GROUP BY/HAVING/JOINs, OOPs Polymorphism, OS Deadlocks, HTTP codes, Cloud & GenAI RAG)',
-    all: 'Full Capgemini Mixed Set: 2 Quantitative, 2 Logical, 1 Verbal, 2 Pseudocode output trace, and 1 Core CS/AI question',
+    'pyq-swe': 'Exact Previous Year Capgemini Questions (PYQ 2023-2025: bitwise XOR, recursion traces, static/loop output, SQL NULL/COUNT traps)',
+    'future-swe': 'Future Expected Capgemini Software Engineering Questions (2026-2027: System Design, Microservices resilience, MongoDB ESR indexing, Idempotency keys, Docker/Serverless, Hybrid RAG & LLM security)',
+    all: 'Balanced Capgemini Set mixing PYQs (Quantitative, Logical, Pseudocode) AND Expected Future SWE (System Design, SQL, Cloud, AI/RAG)',
   };
 
   const prompts = {

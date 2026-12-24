@@ -1,14 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Sparkles,
   LayoutDashboard,
   Gamepad2,
-  Database,
   KeyRound,
-  Server,
-  Home,
   LogOut,
-  RotateCcw,
   ChevronUp,
   Menu,
   X,
@@ -17,6 +12,7 @@ import {
   UserPlus,
   Crown,
 } from 'lucide-react';
+import CapgeminiLogo from './components/CapgeminiLogo.jsx';
 import HomePage from './components/HomePage.jsx';
 import DashboardOverview from './components/DashboardOverview.jsx';
 import ExamArena from './components/ExamArena.jsx';
@@ -375,17 +371,17 @@ export default function App() {
         {/* Brand Block */}
         <button
           type="button"
-          onClick={() => pushRoute('home')}
+          onClick={() => pushRoute('overview')}
           className="flex w-full items-center gap-3 rounded-2xl px-1.5 py-1 text-left transition hover:bg-white/5"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-obsidian-900 shadow-sm">
-            <Sparkles className="h-5 w-5 text-sage-700" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+            <CapgeminiLogo className="h-7 w-7" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-extrabold leading-tight text-white">
               CapPrep AI
             </div>
-            <div className="truncate text-[11px] font-medium text-mint-400">
+            <div className="truncate text-[11px] font-medium text-[#7DE2FF]">
               Capgemini Exceller Lab
             </div>
           </div>
@@ -455,10 +451,10 @@ export default function App() {
           </div>
         </div>
 
-        {/* Tools & RAG Controls */}
+        {/* Community & Settings */}
         <div className="border-t border-white/10 pt-5">
           <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-            RAG &amp; Tools
+            More
           </div>
           <div className="space-y-1 text-xs">
             <button
@@ -477,23 +473,6 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
-                setRagBankOpen(true);
-                setMobileSidebarOpen(false);
-              }}
-              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <Database className="h-4 w-4 text-mint-400" />
-                RAG Question DB
-              </span>
-              <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-mint-300">
-                {ragStats?.totalQuestions ?? 0}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
                 setApiKeyOpen(true);
                 setMobileSidebarOpen(false);
               }}
@@ -504,30 +483,6 @@ export default function App() {
                 API Key &amp; RAG
               </span>
               <span className={`h-2 w-2 rounded-full ${aiMode === 'live-gemini' ? 'bg-mint-400' : 'bg-amber-400'}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setClusterOpen(true);
-                setMobileSidebarOpen(false);
-              }}
-              className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <span className="inline-flex items-center gap-2.5">
-                <Server className="h-4 w-4 text-slate-400" />
-                Backend Nodes
-              </span>
-              <span className="font-mono text-[10px] text-slate-400">{enabledBackendCount}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => pushRoute('home')}
-              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
-            >
-              <Home className="h-4 w-4 text-slate-400" />
-              Home Page
             </button>
           </div>
         </div>
@@ -547,14 +502,6 @@ export default function App() {
             >
               <KeyRound className="h-3.5 w-3.5 text-mint-400" />
               Manage Gemini API Key
-            </button>
-            <button
-              type="button"
-              onClick={resetProgress}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 font-medium text-slate-200 hover:bg-white/10"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
-              Reset Local Scores
             </button>
             <div className="my-1 border-t border-white/10" />
             <button
@@ -593,8 +540,8 @@ export default function App() {
       {/* Mobile Top Bar */}
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-[#DCE3DD] bg-obsidian-900 px-4 py-3 text-white lg:hidden">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sage-700">
-            <Sparkles className="h-4 w-4" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white">
+            <CapgeminiLogo className="h-6 w-6" />
           </div>
           <span className="text-sm font-extrabold">CapPrep AI</span>
         </div>

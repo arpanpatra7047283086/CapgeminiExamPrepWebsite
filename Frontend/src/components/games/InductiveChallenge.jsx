@@ -55,6 +55,7 @@ export default function InductiveChallenge({ onBack, onCompleteScore, onViewLead
   const [rankInfo, setRankInfo] = useState(null);
   const [hintText, setHintText] = useState('');
   const [hintLoading, setHintLoading] = useState(false);
+  const [mistakes, setMistakes] = useState([]);
   const savedRef = useRef(false);
 
   const task = TASKS[(levelNum - 1) % TASKS.length];
@@ -106,6 +107,7 @@ export default function InductiveChallenge({ onBack, onCompleteScore, onViewLead
     setFinished(false);
     setRankInfo(null);
     setHintText('');
+    setMistakes([]);
     setSecondsLeft(nextMode === '1min' ? 60 : 360);
   };
 
@@ -118,7 +120,20 @@ export default function InductiveChallenge({ onBack, onCompleteScore, onViewLead
       const ns = streak + 1;
       setStreak(ns);
       setBestStreak((b) => Math.max(b, ns));
-    } else setStreak(0);
+    } else {
+      setStreak(0);
+      setMistakes((prev) => [
+        ...prev,
+        {
+          label: `Level ${levelNum}`,
+          topic: 'Inductive • Rule Logic',
+          question: 'Identify the candidate 3×3 grid obeying the same hidden rule as the 2 example grids.',
+          yourAnswer: `Option ${String.fromCharCode(65 + optIdx)}`,
+          correctAnswer: `Option ${String.fromCharCode(65 + task.correctIdx)}`,
+          explanation: `Hidden Rule: ${task.ruleHint} Compare diagonals, corners, and shape counts across both examples to spot this quickly.`,
+        },
+      ]);
+    }
     setFeedback({ chosen: optIdx, ok });
   };
 
@@ -159,7 +174,7 @@ export default function InductiveChallenge({ onBack, onCompleteScore, onViewLead
 
       <div className="flex flex-col items-center p-6 sm:p-8">
         {finished ? (
-          <GameFinishCard gameTitle="Inductive Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
+          <GameFinishCard gameTitle="Inductive Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} mistakes={mistakes} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
         ) : (
           <div className="w-full max-w-3xl space-y-6">
             <div className="rounded-3xl border border-slate-300 bg-white/95 p-5 text-center shadow-sm">

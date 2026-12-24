@@ -12,9 +12,12 @@ import {
 import { apiRequest } from '../../lib/roundRobinClient.js';
 import DifficultySelector from '../DifficultySelector.jsx';
 import LoadingBuffer from '../LoadingBuffer.jsx';
+import WrongAnswersReview from '../WrongAnswersReview.jsx';
 
 const SUB_TABS = [
   { id: 'all', label: 'Full Mixed Mock' },
+  { id: 'pyq-swe', label: 'Previous Year (PYQ)' },
+  { id: 'future-swe', label: 'Future SWE (2026–27)' },
   { id: 'quantitative', label: 'Quantitative' },
   { id: 'logical', label: 'Logical Reasoning' },
   { id: 'verbal', label: 'Verbal Ability' },
@@ -263,6 +266,35 @@ export default function AptitudeRound({ levelsMap = {}, onScoreUpdate, onAttempt
               </div>
             </div>
           )}
+
+          {/* Dedicated Wrong Answers Review with Full Step-by-Step Explanations + AI Deep Dive */}
+          {submitted && (() => {
+            const wrongList = questions
+              .map((q, idx) => ({ q, idx }))
+              .filter(({ q }) => answers[q.id] !== q.correctIndex)
+              .map(({ q, idx }) => ({
+                label: `Q${idx + 1}`,
+                topic: q.topic || subType,
+                question: q.question,
+                code: q.code || '',
+                yourAnswer:
+                  typeof answers[q.id] === 'number'
+                    ? `${String.fromCharCode(65 + answers[q.id])}. ${q.options?.[answers[q.id]] || ''}`
+                    : 'Skipped / Not answered',
+                correctAnswer: `${String.fromCharCode(65 + q.correctIndex)}. ${q.options?.[q.correctIndex] || ''}`,
+                explanation: q.explanation || '',
+              }));
+            return wrongList.length > 0 ? (
+              <WrongAnswersReview
+                mistakes={wrongList}
+                title="Wrong Answers — Full Step-by-Step Explanations"
+              />
+            ) : (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center text-xs font-bold text-emerald-800">
+                Perfect score! 0 wrong answers in this set.
+              </div>
+            );
+          })()}
 
           {/* Question Cards */}
           <div className="space-y-4">

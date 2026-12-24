@@ -175,6 +175,7 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
   const [rankInfo, setRankInfo] = useState(null);
   const [hintText, setHintText] = useState('');
   const [hintLoading, setHintLoading] = useState(false);
+  const [mistakes, setMistakes] = useState([]);
 
   const [drag, setDrag] = useState(null);
   const dragRef = useRef(null);
@@ -236,6 +237,7 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
     setLevelsCleared(0);
     setEffScores([]);
     setRankInfo(null);
+    setMistakes([]);
     setSecondsLeft(nextMode === '1min' ? 60 : 360);
     loadLevel(1);
   };
@@ -255,6 +257,19 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
       const nextCleared = levelsCleared + 1;
       setLevelsCleared(nextCleared);
       setEffScores((prev) => [...prev, eff]);
+      if (nextMoves > level.par) {
+        setMistakes((prev) => [
+          ...prev,
+          {
+            label: `Level ${levelNum}`,
+            topic: 'Motion • Efficiency Tip',
+            question: `${level.name} (${level.rows}×${level.cols} sliding puzzle) took extra slides.`,
+            yourAnswer: `${nextMoves} moves`,
+            correctAnswer: `${level.par} optimal moves`,
+            explanation: `This chamber is solvable in ${level.par} straight-line slides. Moving blockers all the way to the wall in a single drag instead of step-by-step cuts move count significantly.`,
+          },
+        ]);
+      }
       setWon(true);
     }
   };
@@ -386,6 +401,7 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
             tier={tier}
             score={avgScore}
             rankInfo={rankInfo}
+            mistakes={mistakes}
             onPlayAgain={() => resetSession(mode)}
             onBack={onBack}
             onViewLeaderboard={onViewLeaderboard}

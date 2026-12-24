@@ -458,16 +458,15 @@ export default function DashboardOverview({
           {/* Card Footer */}
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-[11px] text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <Database className="h-3.5 w-3.5 text-mint-400" />
-              RAG DB: <strong className="text-white">{ragStats?.totalQuestions ?? 0}</strong> stored ·{' '}
-              <strong className="text-white">{ragStats?.genaiStoredCount ?? 0}</strong> GenAI
+              <Sparkles className="h-3.5 w-3.5 text-mint-400" />
+              Capgemini Exceller • Updated live after every attempt
             </span>
             <button
               type="button"
-              onClick={onOpenRagBank}
+              onClick={() => onLaunchArena('aptitude')}
               className="font-semibold text-mint-400 hover:underline"
             >
-              Browse Question Bank →
+              Open Exam Arena →
             </button>
           </div>
         </section>

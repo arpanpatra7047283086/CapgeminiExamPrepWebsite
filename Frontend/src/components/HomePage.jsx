@@ -18,6 +18,7 @@ import {
   Clock,
   Cpu,
 } from 'lucide-react';
+import CapgeminiLogo from './CapgeminiLogo.jsx';
 
 const PATTERN_PREVIEWS = {
   pseudocode: {
@@ -172,12 +173,12 @@ export default function HomePage({ user, onOpenAuth, onEnterDashboard, onOpenLea
       <header className="sticky top-0 z-40 border-b border-[#E3E7E0]/90 bg-[#F5F6F2]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-obsidian-900 text-mint-400 shadow-sm">
-              <Sparkles className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DCE3DD] bg-white shadow-sm">
+              <CapgeminiLogo className="h-7 w-7" />
             </div>
             <div>
               <div className="text-base font-extrabold leading-none tracking-tight text-obsidian-900">
-                CapPrep <span className="text-sage-600">AI</span>
+                CapPrep <span className="text-[#0070AD]">AI</span>
               </div>
               <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Capgemini Exceller Simulator

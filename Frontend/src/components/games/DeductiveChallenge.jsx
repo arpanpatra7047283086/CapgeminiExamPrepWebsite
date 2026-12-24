@@ -69,6 +69,7 @@ export default function DeductiveChallenge({ onBack, onCompleteScore, onViewLead
   const [rankInfo, setRankInfo] = useState(null);
   const [hintText, setHintText] = useState('');
   const [hintLoading, setHintLoading] = useState(false);
+  const [mistakes, setMistakes] = useState([]);
   const savedRef = useRef(false);
 
   const finishAndSave = async () => {
@@ -119,6 +120,7 @@ export default function DeductiveChallenge({ onBack, onCompleteScore, onViewLead
     setFinished(false);
     setRankInfo(null);
     setHintText('');
+    setMistakes([]);
     setSecondsLeft(nextMode === '1min' ? 60 : 360);
   };
 
@@ -131,7 +133,22 @@ export default function DeductiveChallenge({ onBack, onCompleteScore, onViewLead
       const ns = streak + 1;
       setStreak(ns);
       setBestStreak((b) => Math.max(b, ns));
-    } else setStreak(0);
+    } else {
+      setStreak(0);
+      const rowItems = puzzle.grid[puzzle.target[0]].filter((x) => x && x !== '?').join(', ');
+      const colItems = puzzle.grid.map((r) => r[puzzle.target[1]]).filter((x) => x && x !== '?').join(', ');
+      setMistakes((prev) => [
+        ...prev,
+        {
+          label: `Level ${levelNum}`,
+          topic: `Deductive • ${puzzle.size}×${puzzle.size} Geo-Sudoku`,
+          question: `Target cell at Row ${puzzle.target[0] + 1}, Column ${puzzle.target[1] + 1}.`,
+          yourAnswer: sym,
+          correctAnswer: puzzle.answer,
+          explanation: `Row ${puzzle.target[0] + 1} already contains [${rowItems || 'none'}] and Column ${puzzle.target[1] + 1} already contains [${colItems || 'none'}]. Every row and column must hold all ${puzzle.size} shapes (${puzzle.shapes.join(', ')}) once, leaving "${puzzle.answer}" as the only valid shape.`,
+        },
+      ]);
+    }
     setFeedback({ ok, picked: sym });
   };
 
@@ -191,7 +208,7 @@ export default function DeductiveChallenge({ onBack, onCompleteScore, onViewLead
 
       <div className="flex flex-col items-center justify-center px-4 py-8 sm:px-8">
         {finished ? (
-          <GameFinishCard gameTitle="Deductive Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
+          <GameFinishCard gameTitle="Deductive Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} mistakes={mistakes} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
         ) : (
           <div className="space-y-6 text-center">
             <div

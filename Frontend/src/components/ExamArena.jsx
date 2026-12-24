@@ -6,7 +6,6 @@ import {
   Bug,
   MessageSquareText,
   Award,
-  Database,
   KeyRound,
 } from 'lucide-react';
 import AptitudeRound from './rounds/AptitudeRound.jsx';
@@ -73,14 +72,6 @@ export default function ExamArena({
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenRagBank}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4DDD6] bg-white px-3.5 py-2 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50"
-          >
-            <Database className="h-3.5 w-3.5 text-sage-600" />
-            RAG DB ({ragStats?.totalQuestions ?? 0})
-          </button>
           <button
             type="button"
             onClick={onOpenApiKeyModal}

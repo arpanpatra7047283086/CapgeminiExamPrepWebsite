@@ -71,6 +71,7 @@ export default function SwitchChallenge({ onBack, onCompleteScore, onViewLeaderb
   const [rankInfo, setRankInfo] = useState(null);
   const [hintText, setHintText] = useState('');
   const [hintLoading, setHintLoading] = useState(false);
+  const [mistakes, setMistakes] = useState([]);
   const savedRef = useRef(false);
 
   const finishAndSave = async () => {
@@ -121,6 +122,7 @@ export default function SwitchChallenge({ onBack, onCompleteScore, onViewLeaderb
     setFinished(false);
     setRankInfo(null);
     setHintText('');
+    setMistakes([]);
     setSecondsLeft(nextMode === '1min' ? 60 : 360);
   };
 
@@ -135,6 +137,19 @@ export default function SwitchChallenge({ onBack, onCompleteScore, onViewLeaderb
       setBestStreak((b) => Math.max(b, ns));
     } else {
       setStreak(0);
+      const inputStr = question.input.map((s, i) => `${i + 1}:${s.char}`).join('  ');
+      const outputStr = question.output.map((s) => s.char).join('  ');
+      setMistakes((prev) => [
+        ...prev,
+        {
+          label: `Level ${levelNum}`,
+          topic: question.isDouble ? 'Switch • Double Layer' : question.isSix ? 'Switch • 6-Symbol' : 'Switch • Operator Code',
+          question: `Input: [${inputStr}] → Output: [${outputStr}]`,
+          yourAnswer: opt,
+          correctAnswer: question.answerStr,
+          explanation: `Each digit in "${question.answerStr}" tells which input position moves to that output slot${question.isDouble ? ` after applying Layer 1 code "${question.knownTopPerm?.join('')}"` : ''}.`,
+        },
+      ]);
     }
     setFeedback({ chosen: opt, ok });
   };
@@ -185,7 +200,7 @@ export default function SwitchChallenge({ onBack, onCompleteScore, onViewLeaderb
 
       <div className="flex flex-col items-center px-4 py-8 sm:px-8">
         {finished ? (
-          <GameFinishCard gameTitle="Switch Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
+          <GameFinishCard gameTitle="Switch Challenge" mode={mode} levelsCleared={cleared} tier={tier} score={acc} rankInfo={rankInfo} mistakes={mistakes} onPlayAgain={() => resetSession(mode)} onBack={onBack} onViewLeaderboard={onViewLeaderboard} />
         ) : (
           <div className="w-full max-w-2xl space-y-5 text-center">
             <div className="flex justify-center gap-2.5 sm:gap-3.5">
