@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMongoReady, AppUserModel } from './mongoDb.js';
+import { isMongoReady, AppUserModel, PendingSignupOtpModel } from './mongoDb.js';
+import { sendOtpViaAppsScript } from './otpMailer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '../data');
@@ -242,4 +243,276 @@ export async function getUserById(id) {
   const users = loadUsersLocal();
   const found = users.find((u) => (u.userId || u.id) === id);
   return found ? sanitizeUser(found) : null;
+}
+
+const RESET_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const pendingLocalSignups = new Map();
+
+function hashResetCode(code) {
+  return crypto.createHash('sha256').update(String(code)).digest('hex');
+}
+
+function verifyHashedOtp(submittedCode, storedHash, expiresAt) {
+  if (!storedHash || !expiresAt) return false;
+  if (Date.now() > new Date(expiresAt).getTime()) {
+    throw Object.assign(new Error('OTP code has expired. Please request a new one.'), { status: 400 });
+  }
+  const a = Buffer.from(storedHash, 'hex');
+  const b = Buffer.from(hashResetCode(submittedCode), 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// ======================= SIGNUP EMAIL OTP (via Google Apps Script) =======================
+
+export async function requestSignupOtp({ name, email, password, college = '', targetTrack = 'Exceller SP (7.5+ LPA)' }) {
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanPassword = String(password || '');
+
+  if (cleanName.length < 2) {
+    throw Object.assign(new Error('Please enter your full name (at least 2 characters).'), { status: 400 });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw Object.assign(new Error('Please enter a valid email address.'), { status: 400 });
+  }
+  if (cleanPassword.length < 6) {
+    throw Object.assign(new Error('Password must be at least 6 characters long.'), { status: 400 });
+  }
+
+  // Ensure email isn't already registered
+  if (isMongoReady()) {
+    const exists = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (exists) {
+      throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+    }
+  } else {
+    const users = loadUsersLocal();
+    if (users.some((u) => u.email === cleanEmail)) {
+      throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+    }
+  }
+
+  const otp = String(crypto.randomInt(100000, 999999));
+  const otpHash = hashResetCode(otp);
+  const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+  const passwordHash = hashPassword(cleanPassword);
+  const cleanCollege = String(college || '').trim();
+  const cleanTrack = String(targetTrack || 'Exceller SP (7.5+ LPA)').trim();
+
+  if (isMongoReady()) {
+    await PendingSignupOtpModel.findOneAndUpdate(
+      { email: cleanEmail },
+      {
+        $set: {
+          email: cleanEmail,
+          name: cleanName,
+          college: cleanCollege,
+          targetTrack: cleanTrack,
+          passwordHash,
+          otpHash,
+          expiresAt,
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
+  } else {
+    pendingLocalSignups.set(cleanEmail, {
+      email: cleanEmail,
+      name: cleanName,
+      college: cleanCollege,
+      targetTrack: cleanTrack,
+      passwordHash,
+      otpHash,
+      expiresAt,
+    });
+  }
+
+  const mail = await sendOtpViaAppsScript({
+    to: cleanEmail,
+    otp,
+    purpose: 'signup',
+    name: cleanName,
+    expiresInMinutes: 10,
+  });
+
+  return {
+    ok: true,
+    expiresInMinutes: 10,
+    emailSent: Boolean(mail.sent),
+    mailProvider: mail.provider,
+    mailError: mail.sent ? null : mail.reason,
+    // Only expose preview code when Apps Script URL is not configured yet
+    ...(mail.sent ? {} : { resetPreviewCode: otp }),
+    message: mail.sent
+      ? `6-digit OTP sent to ${cleanEmail}! Check your inbox (or spam folder).`
+      : 'Apps Script OTP URL not configured yet — use the temporary code below to finish signup.',
+  };
+}
+
+export async function verifySignupOtpAndCreate({ email, code }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanCode = String(code || '').trim();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw Object.assign(new Error('Please enter a valid email address.'), { status: 400 });
+  }
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw Object.assign(new Error('Please enter the 6-digit OTP code.'), { status: 400 });
+  }
+
+  if (isMongoReady()) {
+    const pending = await PendingSignupOtpModel.findOne({ email: cleanEmail }).lean();
+    if (!pending || !verifyHashedOtp(cleanCode, pending.otpHash, pending.expiresAt)) {
+      throw Object.assign(new Error('Invalid or expired OTP code.'), { status: 400 });
+    }
+    const already = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (already) {
+      await PendingSignupOtpModel.deleteOne({ email: cleanEmail });
+      throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+    }
+    const created = await AppUserModel.create({
+      userId: `usr-${crypto.randomUUID()}`,
+      name: pending.name,
+      email: pending.email,
+      college: pending.college || '',
+      targetTrack: pending.targetTrack || 'Exceller SP (7.5+ LPA)',
+      passwordHash: pending.passwordHash,
+    });
+    await PendingSignupOtpModel.deleteOne({ email: cleanEmail });
+    const safe = sanitizeUser(created);
+    return { user: safe, token: signToken(safe) };
+  }
+
+  const pending = pendingLocalSignups.get(cleanEmail);
+  if (!pending || !verifyHashedOtp(cleanCode, pending.otpHash, pending.expiresAt)) {
+    throw Object.assign(new Error('Invalid or expired OTP code.'), { status: 400 });
+  }
+  const users = loadUsersLocal();
+  if (users.some((u) => u.email === cleanEmail)) {
+    pendingLocalSignups.delete(cleanEmail);
+    throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+  }
+  const newUser = {
+    id: `usr-${crypto.randomUUID()}`,
+    name: pending.name,
+    email: pending.email,
+    college: pending.college,
+    targetTrack: pending.targetTrack,
+    passwordHash: pending.passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+  users.push(newUser);
+  saveUsersLocal(users);
+  pendingLocalSignups.delete(cleanEmail);
+  const safe = sanitizeUser(newUser);
+  return { user: safe, token: signToken(safe) };
+}
+
+// ======================= FORGOT PASSWORD OTP (via Google Apps Script) =======================
+
+export async function requestPasswordReset({ email }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw Object.assign(new Error('Please enter a valid email address.'), { status: 400 });
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  const codeHash = hashResetCode(code);
+  const expiresAt = new Date(Date.now() + RESET_TTL_MS);
+  let targetName = 'Candidate';
+
+  if (isMongoReady()) {
+    const user = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (!user) {
+      throw Object.assign(new Error('No account found with this email address.'), { status: 404 });
+    }
+    targetName = user.name || 'Candidate';
+    await AppUserModel.updateOne(
+      { email: cleanEmail },
+      { $set: { resetCodeHash: codeHash, resetCodeExpiresAt: expiresAt } }
+    );
+  } else {
+    const users = loadUsersLocal();
+    const idx = users.findIndex((u) => u.email === cleanEmail);
+    if (idx === -1) {
+      throw Object.assign(new Error('No account found with this email address.'), { status: 404 });
+    }
+    targetName = users[idx].name || 'Candidate';
+    users[idx].resetCodeHash = codeHash;
+    users[idx].resetCodeExpiresAt = expiresAt.toISOString();
+    saveUsersLocal(users);
+  }
+
+  const mail = await sendOtpViaAppsScript({
+    to: cleanEmail,
+    otp: code,
+    purpose: 'forgot',
+    name: targetName,
+    expiresInMinutes: 10,
+  });
+
+  return {
+    ok: true,
+    expiresInMinutes: 10,
+    emailSent: Boolean(mail.sent),
+    mailProvider: mail.provider,
+    mailError: mail.sent ? null : mail.reason,
+    ...(mail.sent ? {} : { resetPreviewCode: code }),
+    message: mail.sent
+      ? `6-digit reset OTP sent to ${cleanEmail}! Check your inbox (or spam folder).`
+      : 'Apps Script OTP URL not configured yet — use the temporary code below to reset.',
+  };
+}
+
+export async function resetPasswordWithCode({ email, code, newPassword }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanCode = String(code || '').trim();
+  const cleanPwd = String(newPassword || '');
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw Object.assign(new Error('Please enter a valid email address.'), { status: 400 });
+  }
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw Object.assign(new Error('Please enter the 6-digit verification code.'), { status: 400 });
+  }
+  if (cleanPwd.length < 6) {
+    throw Object.assign(new Error('New password must be at least 6 characters long.'), { status: 400 });
+  }
+
+  const submittedHash = hashResetCode(cleanCode);
+  const verifyMatch = (storedHash, expiresAt) => {
+    if (!storedHash || !expiresAt) return false;
+    if (Date.now() > new Date(expiresAt).getTime()) {
+      throw Object.assign(new Error('Reset code has expired. Please request a new one.'), { status: 400 });
+    }
+    const a = Buffer.from(storedHash, 'hex');
+    const b = Buffer.from(submittedHash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  };
+
+  const newHash = hashPassword(cleanPwd);
+
+  if (isMongoReady()) {
+    const user = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (!user || !verifyMatch(user.resetCodeHash, user.resetCodeExpiresAt)) {
+      throw Object.assign(new Error('Invalid or expired reset code.'), { status: 400 });
+    }
+    await AppUserModel.updateOne(
+      { email: cleanEmail },
+      { $set: { passwordHash: newHash, resetCodeHash: null, resetCodeExpiresAt: null } }
+    );
+    return { ok: true, message: 'Password updated successfully! Please log in with your new password.' };
+  }
+
+  const users = loadUsersLocal();
+  const idx = users.findIndex((u) => u.email === cleanEmail);
+  if (idx === -1 || !verifyMatch(users[idx].resetCodeHash, users[idx].resetCodeExpiresAt)) {
+    throw Object.assign(new Error('Invalid or expired reset code.'), { status: 400 });
+  }
+  users[idx].passwordHash = newHash;
+  users[idx].resetCodeHash = null;
+  users[idx].resetCodeExpiresAt = null;
+  saveUsersLocal(users);
+
+  return { ok: true, message: 'Password updated successfully! Please log in with your new password.' };
 }

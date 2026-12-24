@@ -69,6 +69,8 @@ const appUserSchema = new mongoose.Schema(
     college: { type: String, default: '' },
     targetTrack: { type: String, default: 'Exceller SP (7.5+ LPA)' },
     passwordHash: { type: String, required: true },
+    resetCodeHash: { type: String, default: null },
+    resetCodeExpiresAt: { type: Date, default: null },
   },
   { timestamps: true, collection: 'users' }
 );
@@ -81,6 +83,22 @@ export const GameRunModel =
   mongoose.models.GameRun || mongoose.model('GameRun', gameRunSchema);
 export const AppUserModel =
   mongoose.models.AppUser || mongoose.model('AppUser', appUserSchema);
+
+const pendingSignupOtpSchema = new mongoose.Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, index: true },
+    name: { type: String, required: true },
+    college: { type: String, default: '' },
+    targetTrack: { type: String, default: 'Exceller SP (7.5+ LPA)' },
+    passwordHash: { type: String, required: true },
+    otpHash: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
+  },
+  { timestamps: true, collection: 'pending_signup_otps' }
+);
+
+export const PendingSignupOtpModel =
+  mongoose.models.PendingSignupOtp || mongoose.model('PendingSignupOtp', pendingSignupOtpSchema);
 
 export async function connectMongo() {
   const uri = (process.env.MONGODB_URI || '').trim();

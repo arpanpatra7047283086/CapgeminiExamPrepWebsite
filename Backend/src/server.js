@@ -14,7 +14,17 @@ import {
 } from './geminiClient.js';
 import { runJavaScriptTests } from './codeRunner.js';
 import { pickFallbackQuestion, scoreHeuristicFallback } from './fallbackBank.js';
-import { signupUser, loginUser, verifyToken, getUserById, ensureDemoUserInMongo } from './authStore.js';
+import {
+  signupUser,
+  loginUser,
+  verifyToken,
+  getUserById,
+  ensureDemoUserInMongo,
+  requestSignupOtp,
+  verifySignupOtpAndCreate,
+  requestPasswordReset,
+  resetPasswordWithCode,
+} from './authStore.js';
 import { connectMongo, getMongoStatus } from './mongoDb.js';
 import {
   syncSeededToMongo,
@@ -197,6 +207,24 @@ app.post('/api/auth/signup', async (req, res) => {
   }
 });
 
+app.post('/api/auth/signup/send-otp', async (req, res) => {
+  try {
+    const result = await requestSignupOtp(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/auth/signup/verify-otp', async (req, res) => {
+  try {
+    const { user, token } = await verifySignupOtpAndCreate(req.body || {});
+    res.status(201).json({ ok: true, user, token, backendId: config.nodeId });
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { user, token } = await loginUser(req.body || {});
@@ -214,6 +242,24 @@ app.get('/api/auth/me', async (req, res) => {
 
 app.post('/api/auth/logout', (req, res) => {
   res.json({ ok: true });
+});
+
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    const result = await requestPasswordReset(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const result = await resetPasswordWithCode(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 400).json({ ok: false, error: err.message });
+  }
 });
 
 // --- PUBLIC Gaming Leaderboard & Game Runs (MongoDB game_runs) ---
