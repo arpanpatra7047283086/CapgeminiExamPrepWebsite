@@ -2,19 +2,22 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMongoReady, AppUserModel } from './mongoDb.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, '../data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 
-// Shared default secret across local backend instances (:5001, :5002, :5003) so Round-Robin LB
-// validates tokens seamlessly on any node. Override AUTH_SECRET in Backend/.env for production!
 const AUTH_SECRET = process.env.AUTH_SECRET || 'capprep-ai-local-cluster-dev-secret-change-in-prod';
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+  } catch {
+    // Read-only filesystem (Vercel serverless)
   }
 }
 
@@ -34,41 +37,74 @@ function verifyPassword(password, storedHash) {
 
 function sanitizeUser(u) {
   return {
-    id: u.id,
+    id: u.userId || u.id,
     name: u.name,
     email: u.email,
     college: u.college || '',
     targetTrack: u.targetTrack || 'Exceller SP (7.5+ LPA)',
-    createdAt: u.createdAt,
+    createdAt: u.createdAt || new Date().toISOString(),
   };
 }
 
-function loadUsers() {
-  ensureDataDir();
-  if (!fs.existsSync(USERS_FILE)) {
-    const demoUser = {
-      id: 'usr-demo-capprep',
-      name: 'Demo Candidate',
-      email: 'demo@capprep.ai',
-      college: 'Capgemini Exceller Prep',
-      targetTrack: 'Exceller SP (7.5+ LPA)',
-      passwordHash: hashPassword('Demo@1234'),
-      createdAt: new Date().toISOString(),
-    };
-    fs.writeFileSync(USERS_FILE, JSON.stringify([demoUser], null, 2), 'utf8');
-    return [demoUser];
-  }
+function buildDemoUser() {
+  return {
+    id: 'usr-demo-capprep',
+    userId: 'usr-demo-capprep',
+    name: 'Demo Candidate',
+    email: 'demo@capprep.ai',
+    college: 'Capgemini Exceller Prep',
+    targetTrack: 'Exceller SP (7.5+ LPA)',
+    passwordHash: hashPassword('Demo@1234'),
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function loadUsersLocal() {
   try {
+    ensureDataDir();
+    if (!fs.existsSync(USERS_FILE)) {
+      const demo = buildDemoUser();
+      try {
+        fs.writeFileSync(USERS_FILE, JSON.stringify([demo], null, 2), 'utf8');
+      } catch {
+        // read-only fs
+      }
+      return [demo];
+    }
     const parsed = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : [buildDemoUser()];
   } catch {
-    return [];
+    return [buildDemoUser()];
   }
 }
 
-function saveUsers(users) {
-  ensureDataDir();
-  fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+function saveUsersLocal(users) {
+  try {
+    ensureDataDir();
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), 'utf8');
+  } catch {
+    // read-only fs on Vercel serverless
+  }
+}
+
+export async function ensureDemoUserInMongo() {
+  if (!isMongoReady()) return;
+  try {
+    const exists = await AppUserModel.findOne({ email: 'demo@capprep.ai' }).lean();
+    if (!exists) {
+      const demo = buildDemoUser();
+      await AppUserModel.create({
+        userId: demo.userId,
+        name: demo.name,
+        email: demo.email,
+        college: demo.college,
+        targetTrack: demo.targetTrack,
+        passwordHash: demo.passwordHash,
+      });
+    }
+  } catch (err) {
+    console.warn('Demo user Mongo seed warning:', err.message);
+  }
 }
 
 function base64UrlEncode(input) {
@@ -116,7 +152,7 @@ export function verifyToken(token) {
   }
 }
 
-export function signupUser({ name, email, password, college = '', targetTrack = 'Exceller SP (7.5+ LPA)' }) {
+export async function signupUser({ name, email, password, college = '', targetTrack = 'Exceller SP (7.5+ LPA)' }) {
   const cleanName = String(name || '').trim();
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
@@ -131,11 +167,6 @@ export function signupUser({ name, email, password, college = '', targetTrack = 
     throw Object.assign(new Error('Password must be at least 6 characters long.'), { status: 400 });
   }
 
-  const users = loadUsers();
-  if (users.some((u) => u.email === cleanEmail)) {
-    throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
-  }
-
   const newUser = {
     id: `usr-${crypto.randomUUID()}`,
     name: cleanName,
@@ -146,15 +177,35 @@ export function signupUser({ name, email, password, college = '', targetTrack = 
     createdAt: new Date().toISOString(),
   };
 
+  if (isMongoReady()) {
+    const existing = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (existing) {
+      throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+    }
+    const created = await AppUserModel.create({
+      userId: newUser.id,
+      name: newUser.name,
+      email: newUser.email,
+      college: newUser.college,
+      targetTrack: newUser.targetTrack,
+      passwordHash: newUser.passwordHash,
+    });
+    const safe = sanitizeUser(created);
+    return { user: safe, token: signToken(safe) };
+  }
+
+  const users = loadUsersLocal();
+  if (users.some((u) => u.email === cleanEmail)) {
+    throw Object.assign(new Error('An account with this email already exists. Please log in.'), { status: 409 });
+  }
   users.push(newUser);
-  saveUsers(users);
+  saveUsersLocal(users);
 
   const safe = sanitizeUser(newUser);
-  const token = signToken(safe);
-  return { user: safe, token };
+  return { user: safe, token: signToken(safe) };
 }
 
-export function loginUser({ email, password }) {
+export async function loginUser({ email, password }) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   const cleanPassword = String(password || '');
 
@@ -162,19 +213,33 @@ export function loginUser({ email, password }) {
     throw Object.assign(new Error('Please enter both email and password.'), { status: 400 });
   }
 
-  const users = loadUsers();
+  if (isMongoReady()) {
+    await ensureDemoUserInMongo();
+    const found = await AppUserModel.findOne({ email: cleanEmail }).lean();
+    if (!found || !verifyPassword(cleanPassword, found.passwordHash)) {
+      throw Object.assign(new Error('Invalid email or password.'), { status: 401 });
+    }
+    const safe = sanitizeUser(found);
+    return { user: safe, token: signToken(safe) };
+  }
+
+  const users = loadUsersLocal();
   const found = users.find((u) => u.email === cleanEmail);
   if (!found || !verifyPassword(cleanPassword, found.passwordHash)) {
     throw Object.assign(new Error('Invalid email or password.'), { status: 401 });
   }
 
   const safe = sanitizeUser(found);
-  const token = signToken(safe);
-  return { user: safe, token };
+  return { user: safe, token: signToken(safe) };
 }
 
-export function getUserById(id) {
-  const users = loadUsers();
-  const found = users.find((u) => u.id === id);
+export async function getUserById(id) {
+  if (!id) return null;
+  if (isMongoReady()) {
+    const found = await AppUserModel.findOne({ userId: id }).lean();
+    return found ? sanitizeUser(found) : null;
+  }
+  const users = loadUsersLocal();
+  const found = users.find((u) => (u.userId || u.id) === id);
   return found ? sanitizeUser(found) : null;
 }

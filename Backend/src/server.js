@@ -14,7 +14,7 @@ import {
 } from './geminiClient.js';
 import { runJavaScriptTests } from './codeRunner.js';
 import { pickFallbackQuestion, scoreHeuristicFallback } from './fallbackBank.js';
-import { signupUser, loginUser, verifyToken, getUserById } from './authStore.js';
+import { signupUser, loginUser, verifyToken, getUserById, ensureDemoUserInMongo } from './authStore.js';
 import { connectMongo, getMongoStatus } from './mongoDb.js';
 import {
   syncSeededToMongo,
@@ -42,21 +42,50 @@ app.use(
 );
 app.use(express.json({ limit: '2mb' }));
 
-app.use((req, res, next) => {
+let initPromise = null;
+function ensureInitialized() {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await connectMongo();
+      await syncSeededToMongo();
+      await ensureDemoUserInMongo();
+    })().catch((err) => {
+      console.warn('Initialization warning:', err.message);
+      initPromise = null;
+    });
+  }
+  return initPromise;
+}
+
+app.use(async (req, res, next) => {
   requestCounter += 1;
   res.setHeader('X-Backend-Node', config.nodeId);
   res.setHeader('X-Generation-Model', config.generationModel);
   res.setHeader('X-Embedding-Model', config.embeddingModel);
+  try {
+    await ensureInitialized();
+  } catch {
+    // keep serving gracefully with local fallback
+  }
   next();
 });
 
-function getOptionalUser(req) {
+app.get('/', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'CapPrep AI Backend (RagBaseAI + MongoDB)',
+    health: '/api/health',
+    leaderboard: '/api/leaderboard',
+  });
+});
+
+async function getOptionalUser(req) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) return null;
   const payload = verifyToken(token);
   if (!payload) return null;
-  return getUserById(payload.sub) || {
+  return (await getUserById(payload.sub)) || {
     id: payload.sub,
     name: payload.name,
     email: payload.email,
@@ -159,26 +188,26 @@ app.delete('/api/config/gemini-key', (req, res) => {
 
 // --- Authentication Routes ---
 
-app.post('/api/auth/signup', (req, res) => {
+app.post('/api/auth/signup', async (req, res) => {
   try {
-    const { user, token } = signupUser(req.body || {});
+    const { user, token } = await signupUser(req.body || {});
     res.status(201).json({ ok: true, user, token, backendId: config.nodeId });
   } catch (err) {
     res.status(err.status || 400).json({ ok: false, error: err.message });
   }
 });
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', async (req, res) => {
   try {
-    const { user, token } = loginUser(req.body || {});
+    const { user, token } = await loginUser(req.body || {});
     res.json({ ok: true, user, token, backendId: config.nodeId });
   } catch (err) {
     res.status(err.status || 401).json({ ok: false, error: err.message });
   }
 });
 
-app.get('/api/auth/me', (req, res) => {
-  const user = getOptionalUser(req);
+app.get('/api/auth/me', async (req, res) => {
+  const user = await getOptionalUser(req);
   if (!user) return res.status(401).json({ ok: false, error: 'Session expired or invalid token.' });
   res.json({ ok: true, user, backendId: config.nodeId });
 });
@@ -196,7 +225,7 @@ app.get('/api/leaderboard', async (req, res) => {
 });
 
 app.post('/api/games/run', async (req, res) => {
-  const user = getOptionalUser(req);
+  const user = await getOptionalUser(req);
   const body = req.body || {};
   const entry = await recordGameRun({
     userId: user?.id || body.userId || `guest-${body.playerName || 'anon'}`,
@@ -272,7 +301,7 @@ app.post('/api/games/hint', async (req, res) => {
 // --- User Attempts & Real Performance Analytics (MongoDB) ---
 
 app.post('/api/attempts', async (req, res) => {
-  const user = getOptionalUser(req);
+  const user = await getOptionalUser(req);
   if (!user) return res.status(401).json({ ok: false, error: 'Login required to save attempt.' });
   const entry = await recordAttempt({ userId: user.id, ...(req.body || {}) });
   const analytics = await getUserAnalytics(user.id);
@@ -280,7 +309,7 @@ app.post('/api/attempts', async (req, res) => {
 });
 
 app.get('/api/analytics/me', async (req, res) => {
-  const user = getOptionalUser(req);
+  const user = await getOptionalUser(req);
   if (!user) return res.status(401).json({ ok: false, error: 'Login required.' });
   const analytics = await getUserAnalytics(user.id);
   res.json({ ok: true, analytics, backendId: config.nodeId, mongo: getMongoStatus() });
@@ -312,7 +341,7 @@ app.post('/api/rag/ask', async (req, res) => {
   const cleanQuery = String(query || '').trim();
   if (!cleanQuery) return res.status(400).json({ ok: false, error: 'Please enter a question or Capgemini topic.' });
 
-  const user = getOptionalUser(req);
+  const user = await getOptionalUser(req);
   const analytics = user ? await getUserAnalytics(user.id) : null;
 
   let queryEmbedding = null;
@@ -774,19 +803,22 @@ app.use((req, res) => {
 });
 
 async function startServer() {
-  await connectMongo();
-  const seedInfo = await syncSeededToMongo();
+  await ensureInitialized();
   const kp = getKeyPoolStatus();
   const mongo = getMongoStatus();
 
   app.listen(config.port, () => {
     console.log(`\n🚀 CapPrep AI Backend [${config.nodeId}] listening on http://localhost:${config.port}`);
     console.log(`   RagBaseAI DB     : ${mongo.connected ? `MongoDB (${mongo.database}) ✅` : 'Local JSON Fallback'}`);
-    console.log(`   RAG Questions    : ${seedInfo.total} ready (+${seedInfo.added} seeded)`);
     console.log(`   Generation Model : ${config.generationModel}`);
     console.log(`   Embedding Model  : ${config.embeddingModel}`);
     console.log(`   Gemini API Keys  : ${kp.configuredCount} configured (${kp.aiMode})\n`);
   });
 }
 
-startServer();
+// Export Express app for Vercel Serverless Functions; run app.listen() only outside Vercel
+if (!process.env.VERCEL) {
+  startServer();
+}
+
+export default app;

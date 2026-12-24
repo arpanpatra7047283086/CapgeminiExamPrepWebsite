@@ -42,14 +42,25 @@ export function clearAuthSession() {
   }
 }
 
-const ENV_LB_URL = (import.meta.env.VITE_LOAD_BALANCER_URL || 'http://localhost:4000').trim().replace(/\/+$/, '');
-const ENV_BACKEND_URLS = (import.meta.env.VITE_BACKEND_URLS || 'http://localhost:5001,http://localhost:5002,http://localhost:5003')
+// Direct Backend URL default (NO LoadBalancer required!)
+const ENV_SINGLE_API = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_BACKEND_URL ||
+  ''
+).trim().replace(/\/+$/, '');
+
+const ENV_LB_URL = (import.meta.env.VITE_LOAD_BALANCER_URL || '').trim().replace(/\/+$/, '');
+const ENV_BACKEND_URLS = (
+  import.meta.env.VITE_BACKEND_URLS ||
+  ENV_SINGLE_API ||
+  'http://localhost:5001'
+)
   .split(',')
   .map((u) => u.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
 export const DEFAULT_CLUSTER_CONFIG = {
-  routingMode: 'loadbalancer', // 'loadbalancer' | 'direct-rr'
+  routingMode: ENV_LB_URL ? 'loadbalancer' : 'direct-rr', // Direct Backend by default — NO LoadBalancer required!
   loadBalancerUrl: ENV_LB_URL,
   backendUrls: ENV_BACKEND_URLS,
   disabledUrls: [],
@@ -59,17 +70,33 @@ export const DEFAULT_CLUSTER_CONFIG = {
 let directCursor = 0;
 let listeners = new Set();
 
+function isOnlyLocalhost(urls = []) {
+  return urls.length > 0 && urls.every((u) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(String(u).trim()));
+}
+
 export function loadClusterConfig() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_CLUSTER_CONFIG);
     const parsed = JSON.parse(raw);
+    const savedUrls = Array.isArray(parsed.backendUrls) ? parsed.backendUrls : [];
+
+    // If a live cloud API URL is set in env and localStorage only holds stale localhost defaults, prefer env!
+    if (ENV_SINGLE_API && isOnlyLocalhost(savedUrls)) {
+      return structuredClone(DEFAULT_CLUSTER_CONFIG);
+    }
+
+    // Never force LoadBalancer mode if no LoadBalancer URL exists
+    const effectiveMode =
+      parsed.routingMode === 'loadbalancer' && !parsed.loadBalancerUrl && !ENV_LB_URL
+        ? 'direct-rr'
+        : parsed.routingMode || DEFAULT_CLUSTER_CONFIG.routingMode;
+
     return {
       ...DEFAULT_CLUSTER_CONFIG,
       ...parsed,
-      backendUrls: Array.isArray(parsed.backendUrls) && parsed.backendUrls.length > 0
-        ? parsed.backendUrls
-        : [...DEFAULT_CLUSTER_CONFIG.backendUrls],
+      routingMode: effectiveMode,
+      backendUrls: savedUrls.length > 0 ? savedUrls : [...DEFAULT_CLUSTER_CONFIG.backendUrls],
       disabledUrls: Array.isArray(parsed.disabledUrls) ? parsed.disabledUrls : [],
     };
   } catch {
@@ -198,9 +225,11 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
     const t0 = Date.now();
     try {
       const res = await fetchWithTimeout(`${baseUrl}${path}`, fetchOpts, cfg.timeoutMs);
-      const data = await res.json();
-      if (res.status >= 500) {
-        throw new Error(data?.error || `HTTP ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      if (res.status >= 400 && res.status < 500) {
+        const clientErr = new Error(data?.error || `Request failed (HTTP ${res.status})`);
+        clientErr.isClientError = true;
+        throw clientErr;
       }
       if (!res.ok) {
         throw new Error(data?.error || `HTTP ${res.status}`);
@@ -231,20 +260,24 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
       });
       return data;
     } catch (err) {
+      if (err?.isClientError) {
+        throw err;
+      }
       attempts.push({ url: baseUrl, ok: false, error: err.message, latencyMs: Date.now() - t0 });
     }
   }
 
   recordTrace({
-    mode: 'Direct RR',
+    mode: 'Direct',
     path,
     method,
     via: 'Browser',
-    backend: 'All backends offline',
+    backend: 'Backend unreachable',
     latencyMs: Date.now() - startAll,
     ok: false,
   });
-  throw new Error('All configured Backend URLs are unreachable. Start Backend/LoadBalancer servers or verify URLs in Cluster Settings.');
+  const detail = attempts.map((a) => `${a.url} (${a.error})`).join(', ');
+  throw new Error(`Unable to reach Backend API: ${detail}. Make sure your Backend server is running and updated.`);
 }
 
 export async function probeBackendDirect(url) {

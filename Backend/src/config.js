@@ -10,8 +10,12 @@ const DATA_DIR = path.resolve(__dirname, '../data');
 const RUNTIME_KEYS_FILE = path.join(DATA_DIR, 'runtime_keys.json');
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+  } catch {
+    // Read-only filesystem (Vercel serverless)
   }
 }
 

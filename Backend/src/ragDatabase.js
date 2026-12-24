@@ -25,8 +25,12 @@ const STOP_WORDS = new Set([
 ]);
 
 function ensureDataDir() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+  } catch {
+    // Read-only filesystem (e.g. Vercel serverless) — MongoDB is primary storage
   }
 }
 
@@ -63,10 +67,14 @@ function safeReadJson(filePath, fallback) {
 }
 
 function safeWriteJson(filePath, data) {
-  ensureDataDir();
-  const tmp = `${filePath}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, filePath);
+  try {
+    ensureDataDir();
+    const tmp = `${filePath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmp, filePath);
+  } catch {
+    // Read-only filesystem on Vercel serverless — MongoDB handles persistence
+  }
 }
 
 function loadQuestionsLocal() {
