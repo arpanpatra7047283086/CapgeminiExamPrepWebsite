@@ -22,7 +22,7 @@ const ragQuestionSchema = new mongoose.Schema(
     timesServed: { type: Number, default: 0 },
     lastServedAt: { type: Date, default: null },
   },
-  { timestamps: true, collection: 'rag_questions' }
+  { timestamps: true, collection: 'capprep_rag_questions' }
 );
 
 const attemptSchema = new mongoose.Schema(
@@ -40,7 +40,7 @@ const attemptSchema = new mongoose.Schema(
     weakTopics: { type: [String], default: [] },
     questionId: { type: String, default: null },
   },
-  { timestamps: true, collection: 'attempts' }
+  { timestamps: true, collection: 'capprep_attempts' }
 );
 
 const gameRunSchema = new mongoose.Schema(
@@ -58,7 +58,7 @@ const gameRunSchema = new mongoose.Schema(
     bestStreak: { type: Number, default: 0 },
     durationSec: { type: Number, default: 60 },
   },
-  { timestamps: true, collection: 'game_runs' }
+  { timestamps: true, collection: 'capprep_game_runs' }
 );
 
 const appUserSchema = new mongoose.Schema(
@@ -72,7 +72,7 @@ const appUserSchema = new mongoose.Schema(
     resetCodeHash: { type: String, default: null },
     resetCodeExpiresAt: { type: Date, default: null },
   },
-  { timestamps: true, collection: 'users' }
+  { timestamps: true, collection: 'capprep_users' }
 );
 
 export const RagQuestionModel =
@@ -94,7 +94,7 @@ const pendingSignupOtpSchema = new mongoose.Schema(
     otpHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
   },
-  { timestamps: true, collection: 'pending_signup_otps' }
+  { timestamps: true, collection: 'capprep_pending_signup_otps' }
 );
 
 export const PendingSignupOtpModel =

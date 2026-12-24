@@ -170,17 +170,17 @@ export default function HomePage({ user, onOpenAuth, onEnterDashboard, onOpenLea
   return (
     <div className="min-h-screen bg-canvas-fresh text-[#131B17]">
       {/* Clean Minimal Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#E3E7E0]/90 bg-[#F5F6F2]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DCE3DD] bg-white shadow-sm">
-              <CapgeminiLogo className="h-7 w-7" />
+      <header className="sticky top-0 z-40 border-b border-[#E3E7E0]/90 bg-[#F5F6F2]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#DCE3DD] bg-white shadow-sm sm:h-10 sm:w-10">
+              <CapgeminiLogo className="h-6 w-6 sm:h-7 sm:w-7" />
             </div>
-            <div>
-              <div className="text-base font-extrabold leading-none tracking-tight text-obsidian-900">
+            <div className="min-w-0">
+              <div className="truncate text-sm font-extrabold leading-none tracking-tight text-obsidian-900 sm:text-base">
                 CapPrep <span className="text-[#0070AD]">AI</span>
               </div>
-              <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="mt-0.5 hidden truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:block">
                 Capgemini Exceller Simulator
               </div>
             </div>
@@ -202,14 +202,14 @@ export default function HomePage({ user, onOpenAuth, onEnterDashboard, onOpenLea
             )}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {user ? (
               <button
                 type="button"
                 onClick={onEnterDashboard}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-obsidian-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-sage-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-obsidian-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-sage-700 sm:px-4"
               >
-                Open Dashboard
+                Dashboard
                 <ArrowRight className="h-3.5 w-3.5 text-mint-400" />
               </button>
             ) : (
@@ -217,17 +217,17 @@ export default function HomePage({ user, onOpenAuth, onEnterDashboard, onOpenLea
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="rounded-xl border border-[#D4DDD6] bg-white px-4 py-2 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50"
+                  className="rounded-xl border border-[#D4DDD6] bg-white px-3 py-2 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50 sm:px-4"
                 >
                   Login
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenAuth('signup')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sage-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-sage-700"
+                  className="inline-flex items-center gap-1 rounded-xl bg-sage-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-sage-700 sm:gap-1.5 sm:px-4"
                 >
-                  Create Account
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span>Sign Up</span>
+                  <ArrowRight className="hidden h-3.5 w-3.5 sm:inline" />
                 </button>
               </>
             )}
@@ -235,16 +235,16 @@ export default function HomePage({ user, onOpenAuth, onEnterDashboard, onOpenLea
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-20 px-4 py-10 sm:px-6 sm:py-14">
+      <main className="mx-auto max-w-7xl space-y-14 px-3.5 py-7 sm:space-y-20 sm:px-6 sm:py-14">
         {/* HERO SECTION */}
-        <section className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#CBE0D1] bg-sage-50 px-3.5 py-1.5 text-xs font-bold text-sage-700">
-              <span className="h-2 w-2 rounded-full bg-mint-500" />
-              Exact Capgemini Exceller Exam Pattern • RAG + GenAI Powered
+        <section className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="min-w-0 space-y-5 lg:col-span-7 lg:space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#CBE0D1] bg-sage-50 px-3 py-1.5 text-[11px] font-bold text-sage-700 sm:px-3.5 sm:text-xs">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-mint-500" />
+              <span>Exact Capgemini Exceller Pattern • AI Powered</span>
             </div>
 
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-obsidian-900 sm:text-5xl lg:text-[54px]">
+            <h1 className="text-[32px] font-extrabold leading-[1.1] tracking-tight text-obsidian-900 sm:text-5xl lg:text-[54px]">
               Practice Capgemini <span className="text-sage-600">the exact way</span> it tests you.
             </h1>
 

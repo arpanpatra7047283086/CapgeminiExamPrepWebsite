@@ -413,10 +413,11 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
               Hand-drag any block to guide the Red Ball into the Black Hole
             </div>
 
-            <div
-              className="relative select-none rounded-3xl border-4 border-[#3F3F46] bg-[#2B2C32] shadow-2xl touch-none"
-              style={{ width: boardW + PAD * 2, height: boardH + PAD * 2, padding: PAD }}
-            >
+            <div className="w-full max-w-full overflow-x-auto pb-2">
+              <div
+                className="relative mx-auto select-none rounded-3xl border-4 border-[#3F3F46] bg-[#2B2C32] shadow-2xl touch-none"
+                style={{ width: boardW + PAD * 2, height: boardH + PAD * 2, padding: PAD }}
+              >
               <div
                 className="grid"
                 style={{ gridTemplateColumns: `repeat(${level.cols}, ${CELL}px)`, gridTemplateRows: `repeat(${level.rows}, ${CELL}px)`, gap: `${GAP}px` }}
@@ -478,6 +479,7 @@ export default function MotionChallenge({ onBack, onCompleteScore, onViewLeaderb
                   </div>
                 );
               })}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2.5">

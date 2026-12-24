@@ -28,6 +28,10 @@ import {
   Radar,
   BarChart,
   Bar,
+  AreaChart,
+  Area,
+  ReferenceLine,
+  Legend,
   XAxis,
   YAxis,
   Tooltip,
@@ -213,8 +217,26 @@ export default function DashboardOverview({
   const barData = portionRows.map((p) => ({
     name: p.short,
     best: p.bestScore ?? 0,
-    target: 75,
+    avg: p.attempts > 0 ? p.avgScore : 0,
   }));
+
+  const trendData = useMemo(() => {
+    const recent = [...(analytics?.recentAttempts || [])].reverse();
+    return recent.slice(-10).map((a, i) => ({
+      step: `#${i + 1}`,
+      score: a.score,
+      label: `${a.moduleId} (${a.difficulty || 'Easy'})`,
+    }));
+  }, [analytics]);
+
+  const customTooltipStyle = {
+    borderRadius: '14px',
+    border: '1px solid #DCE3DD',
+    boxShadow: '0 8px 24px -8px rgba(12, 20, 16, 0.14)',
+    fontSize: '12px',
+    padding: '8px 12px',
+    backgroundColor: '#FFFFFF',
+  };
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -266,9 +288,9 @@ export default function DashboardOverview({
 
   return (
     <div className="animate-fade-in space-y-6">
-      {/* Greeting Header — clean, spacious, sage-accented name */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight text-obsidian-900 sm:text-[34px]">
+      {/* Greeting Header — clean, spacious, balanced on mobile */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <h1 className="text-2xl font-extrabold tracking-tight text-obsidian-900 sm:text-[34px]">
           {getGreeting()}, <span className="text-sage-600">{user?.name || 'Candidate'}</span>
         </h1>
         <div className="flex items-center gap-2">
@@ -278,48 +300,50 @@ export default function DashboardOverview({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#D4DDD6] bg-white px-3.5 py-1.5 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50"
           >
             <span className={`h-2 w-2 rounded-full ${aiMode === 'live-gemini' ? 'bg-mint-500' : 'bg-amber-400'}`} />
-            {aiMode === 'live-gemini' ? 'Live Gemini RAG' : 'Seeded RAG Bank'}
+            {aiMode === 'live-gemini' ? 'Live AI Active' : 'Standard Bank'}
           </button>
         </div>
       </div>
 
-      {/* Top Search & RAG Bar Card */}
+      {/* Top Search & RAG Bar Card — crisp mobile stacking */}
       <div className="rounded-2xl border border-[#E1E6DF] bg-white p-2.5 shadow-card">
-        <form onSubmit={handleDbSearch} className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+        <form onSubmit={handleDbSearch} className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative min-w-0 flex-1">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search Capgemini topic, pseudocode, aptitude, or ask RAG Coach..."
+              placeholder="Search topic, pseudocode, or ask AI Coach..."
               className="w-full rounded-xl bg-transparent py-2.5 pl-10 pr-3 text-sm text-obsidian-900 placeholder:text-slate-400 outline-none"
             />
           </div>
-          <button
-            type="submit"
-            disabled={searching}
-            className="rounded-xl bg-sage-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-sage-700 disabled:opacity-60"
-          >
-            Search
-          </button>
-          <button
-            type="button"
-            onClick={handleRagAsk}
-            disabled={searching}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4DDD6] bg-white px-4 py-2.5 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50 disabled:opacity-60"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-sage-600" />
-            RAG Ask
-          </button>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="rounded-xl border border-[#D4DDD6] bg-white p-2.5 text-slate-600 transition hover:bg-sage-50"
-            title="Refresh analytics & DB stats"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </button>
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-2 sm:flex sm:items-center">
+            <button
+              type="submit"
+              disabled={searching}
+              className="rounded-xl bg-sage-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-sage-700 disabled:opacity-60 sm:px-5"
+            >
+              Search
+            </button>
+            <button
+              type="button"
+              onClick={handleRagAsk}
+              disabled={searching}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#D4DDD6] bg-white px-3.5 py-2.5 text-xs font-bold text-obsidian-900 transition hover:bg-sage-50 disabled:opacity-60 sm:px-4"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-sage-600" />
+              AI Ask
+            </button>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="rounded-xl border border-[#D4DDD6] bg-white p-2.5 text-slate-600 transition hover:bg-sage-50"
+              title="Refresh analytics"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </form>
 
         {/* Expandable Search Results or RAG Coach Answer */}
@@ -393,7 +417,7 @@ export default function DashboardOverview({
       {/* Main Two-Column Bento Grid: Left Obsidian Hero Card + Right Light Focus Insights Panel */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* LEFT DARK HERO CARD */}
-        <section className="flex flex-col justify-between rounded-3xl border border-obsidian-800 bg-obsidian-900 p-6 text-white shadow-elevated sm:p-7 lg:col-span-7">
+        <section className="flex min-w-0 flex-col justify-between rounded-3xl border border-obsidian-800 bg-obsidian-900 p-5 text-white shadow-elevated sm:p-7 lg:col-span-7">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/25 bg-mint-400/10 px-3 py-1 text-[11px] font-bold text-mint-400">
@@ -417,10 +441,10 @@ export default function DashboardOverview({
           {/* Hero Readiness Metric */}
           <div className="my-7 flex flex-wrap items-end gap-6">
             <div className="flex items-baseline gap-1">
-              <span className="text-6xl font-extrabold leading-none tracking-tight text-mint-400 sm:text-7xl">
+              <span className="text-5xl font-extrabold leading-none tracking-tight text-mint-400 sm:text-7xl">
                 {overallScore}
               </span>
-              <span className="text-2xl font-bold text-slate-400">%</span>
+              <span className="text-xl font-bold text-slate-400 sm:text-2xl">%</span>
             </div>
             <div className="space-y-1 pb-1.5 text-xs text-slate-300">
               <div>
@@ -472,7 +496,7 @@ export default function DashboardOverview({
         </section>
 
         {/* RIGHT LIGHT INSIGHTS PANEL */}
-        <section className="flex flex-col justify-between rounded-3xl border border-[#E1E6DF] bg-white p-6 shadow-card lg:col-span-5">
+        <section className="flex min-w-0 flex-col justify-between rounded-3xl border border-[#E1E6DF] bg-white p-5 shadow-card sm:p-6 lg:col-span-5">
           <div>
             <div className="text-xs font-bold text-slate-400">Concentration Notes</div>
             <h2 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-obsidian-900">
@@ -521,58 +545,141 @@ export default function DashboardOverview({
         </section>
       </div>
 
-      {/* Analytics Charts Row */}
+      {/* Analytics Charts Row — Perfectly Balanced on Mobile & Desktop */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <div className="rounded-3xl border border-[#E1E6DF] bg-white p-6 shadow-card lg:col-span-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="flex items-center gap-2 text-base font-extrabold text-obsidian-900">
-                <TrendingUp className="h-4 w-4 text-sage-600" />
-                Competency Radar
-              </h3>
-              <p className="text-xs text-slate-500">All 6 Capgemini exam portions</p>
-            </div>
+        <div className="min-w-0 rounded-3xl border border-[#E1E6DF] bg-white p-4 shadow-card sm:p-6 lg:col-span-5">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-extrabold text-obsidian-900">
+              <TrendingUp className="h-4 w-4 text-sage-600" />
+              Competency Radar
+            </h3>
+            <p className="text-xs text-slate-500">All 6 Capgemini exam portions (0–100%)</p>
           </div>
-          <div className="mt-3 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData}>
-                <PolarGrid stroke="#D8DFD9" />
-                <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: '#475569' }} />
-                <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 10, fill: '#64748b' }} />
+          <div className="mt-3 h-[265px] w-full">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="68%">
+                <PolarGrid stroke="#DCE3DD" />
+                <PolarAngleAxis
+                  dataKey="subject"
+                  tick={{ fontSize: 11, fill: '#334155', fontWeight: 600 }}
+                />
+                <PolarRadiusAxis
+                  angle={30}
+                  domain={[0, 100]}
+                  tickCount={5}
+                  tick={{ fontSize: 9, fill: '#64748b' }}
+                  axisLine={false}
+                />
                 <Radar
-                  name="Score"
+                  name="Best Score %"
                   dataKey="score"
                   stroke="#3B674E"
                   fill="#76EFA9"
-                  fillOpacity={0.35}
-                  strokeWidth={2}
+                  fillOpacity={0.4}
+                  strokeWidth={2.5}
                 />
-                <Tooltip />
+                <Tooltip contentStyle={customTooltipStyle} formatter={(v) => [`${v}%`, 'Best Score']} />
               </RadarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-3xl border border-[#E1E6DF] bg-white p-6 shadow-card lg:col-span-7">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-base font-extrabold text-obsidian-900">Portion Score vs. Cutoff Target (75%)</h3>
-              <p className="text-xs text-slate-500">Compare every portion against the Exceller benchmark</p>
-            </div>
+        <div className="min-w-0 rounded-3xl border border-[#E1E6DF] bg-white p-4 shadow-card sm:p-6 lg:col-span-7">
+          <div>
+            <h3 className="text-base font-extrabold text-obsidian-900">
+              Portion Score vs. Target Cutoff (75%)
+            </h3>
+            <p className="text-xs text-slate-500">Your best &amp; average scores compared to the Exceller cutoff line</p>
           </div>
-          <div className="mt-3 h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={barData} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
+          <div className="mt-3 h-[265px] w-full">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <BarChart data={barData} margin={{ top: 18, right: 10, left: -18, bottom: 4 }} barGap={4}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#ECEFEA" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                <Tooltip />
-                <Bar dataKey="best" name="Your Best %" fill="#3B674E" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="target" name="Target %" fill="#D6E6DC" radius={[8, 8, 0, 0]} />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 10.5, fill: '#334155', fontWeight: 600 }}
+                  axisLine={{ stroke: '#E1E6DF' }}
+                  tickLine={false}
+                  interval={0}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  tick={{ fontSize: 10, fill: '#64748b' }}
+                  axisLine={false}
+                  tickLine={false}
+                  tickFormatter={(v) => `${v}%`}
+                />
+                <Tooltip
+                  contentStyle={customTooltipStyle}
+                  formatter={(v, name) => [`${v}%`, name]}
+                />
+                <Legend
+                  iconType="circle"
+                  wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }}
+                />
+                <ReferenceLine
+                  y={75}
+                  stroke="#0070AD"
+                  strokeDasharray="5 4"
+                  strokeWidth={1.8}
+                  label={{ value: '75% Target', position: 'insideTopRight', fill: '#0070AD', fontSize: 10, fontWeight: 700 }}
+                />
+                <Bar dataKey="best" name="Best %" fill="#3B674E" radius={[6, 6, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="avg" name="Avg %" fill="#76EFA9" radius={[6, 6, 0, 0]} maxBarSize={28} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
+
+      {/* Attempt Score Trajectory Chart */}
+      <div className="min-w-0 rounded-3xl border border-[#E1E6DF] bg-white p-4 shadow-card sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-extrabold text-obsidian-900">Recent Score Progress Trend</h3>
+            <p className="text-xs text-slate-500">Live score trajectory across your last 10 saved attempts</p>
+          </div>
+          {trendData.length > 0 && (
+            <span className="rounded-full bg-sage-50 px-3 py-1 font-mono text-[11px] font-bold text-sage-700">
+              {trendData.length} attempt{trendData.length === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+        {trendData.length >= 2 ? (
+          <div className="mt-3 h-[210px] w-full">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <AreaChart data={trendData} margin={{ top: 12, right: 12, left: -18, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="scoreTrendFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#50DB8C" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#50DB8C" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#ECEFEA" vertical={false} />
+                <XAxis dataKey="step" tick={{ fontSize: 11, fill: '#475569' }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${v}%`} />
+                <Tooltip
+                  contentStyle={customTooltipStyle}
+                  formatter={(v, _name, props) => [`${v}%`, props?.payload?.label || 'Score']}
+                />
+                <ReferenceLine y={75} stroke="#0070AD" strokeDasharray="4 4" strokeWidth={1.5} />
+                <Area
+                  type="monotone"
+                  dataKey="score"
+                  stroke="#3B674E"
+                  strokeWidth={2.5}
+                  fill="url(#scoreTrendFill)"
+                  dot={{ r: 4, fill: '#0C1410', stroke: '#76EFA9', strokeWidth: 2 }}
+                  activeDot={{ r: 6, fill: '#3B674E' }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="mt-3 flex h-[120px] items-center justify-center rounded-2xl border border-dashed border-[#CBD6CE] bg-[#FAFBF9] px-4 text-center text-xs text-slate-500">
+            Complete at least <strong className="mx-1 text-obsidian-900">2 attempts</strong> in Exam Arena to unlock your live score progress chart.
+          </div>
+        )}
       </div>
 
       {/* Detailed Portion Concentration Table */}
@@ -584,7 +691,7 @@ export default function DashboardOverview({
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full min-w-[560px] text-left text-xs">
             <thead className="bg-canvas text-[11px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-6 py-3">Portion</th>

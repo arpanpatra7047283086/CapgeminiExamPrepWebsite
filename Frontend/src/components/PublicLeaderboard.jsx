@@ -256,7 +256,7 @@ export default function PublicLeaderboard({ standalone = false, onBackHome = nul
         {/* Table Body */}
         <div className="overflow-x-auto">
           {viewTab === 'players' ? (
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="bg-canvas text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Rank</th>
@@ -308,7 +308,7 @@ export default function PublicLeaderboard({ standalone = false, onBackHome = nul
               </tbody>
             </table>
           ) : (
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[600px] text-left text-xs">
               <thead className="bg-canvas text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Rank</th>

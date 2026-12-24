@@ -15,6 +15,7 @@ import {
   KeyRound,
   RefreshCw,
 } from 'lucide-react';
+import CapgeminiLogo from './CapgeminiLogo.jsx';
 import { apiRequest, saveAuthSession } from '../lib/roundRobinClient.js';
 
 export default function AuthModal({
@@ -192,9 +193,14 @@ export default function AuthModal({
           >
             <X className="h-4 w-4" />
           </button>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-mint-400">
-            <Sparkles className="h-3 w-3" />
-            CapPrep AI • Email OTP Verified
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-sm">
+              <CapgeminiLogo className="h-6 w-6" />
+            </div>
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-mint-400/30 bg-mint-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-mint-400">
+              <Sparkles className="h-3 w-3" />
+              CapPrep AI • Email OTP Verified
+            </div>
           </div>
           <h2 className="mt-2.5 text-xl font-extrabold tracking-tight">
             {mode === 'signup'
@@ -270,9 +276,20 @@ export default function AuthModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="space-y-3.5 p-6">
           {error && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="flex flex-col gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </div>
+              {mode === 'signup' && /already exists/i.test(error) && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="self-start rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                >
+                  Go to Login →
+                </button>
+              )}
             </div>
           )}
 

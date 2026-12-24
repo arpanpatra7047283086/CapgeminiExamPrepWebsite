@@ -317,9 +317,9 @@ export default function App() {
   if (!user) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas-fresh p-6">
-        <div className="w-full max-w-md rounded-3xl border border-[#DCE3DD] bg-white p-8 text-center shadow-card">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-obsidian-900 text-mint-400">
-            <Lock className="h-6 w-6" />
+        <div className="w-full max-w-md rounded-3xl border border-[#DCE3DD] bg-white p-7 text-center shadow-card sm:p-8">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#E3E7E0] bg-white shadow-sm">
+            <CapgeminiLogo className="h-10 w-10" />
           </div>
           <h2 className="mt-4 text-xl font-extrabold text-obsidian-900">
             Sign In to Open Your Dashboard
@@ -563,7 +563,7 @@ export default function App() {
         {/* Mobile Drawer Sidebar */}
         {mobileSidebarOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
-            <div className="h-full w-[264px] shrink-0 shadow-2xl">{SidebarContent}</div>
+            <div className="h-[100dvh] w-[min(272px,82vw)] shrink-0 overflow-y-auto shadow-2xl">{SidebarContent}</div>
             <div
               className="flex-1 bg-obsidian-950/60 backdrop-blur-sm"
               onClick={() => setMobileSidebarOpen(false)}
@@ -572,7 +572,7 @@ export default function App() {
         )}
 
         {/* Main Clean Workspace Canvas */}
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <main className="min-w-0 flex-1 overflow-x-hidden px-3.5 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
           <div className="mx-auto max-w-[1260px]">
             {view === 'overview' && (
               <DashboardOverview
